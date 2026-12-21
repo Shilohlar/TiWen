@@ -8,3 +8,10 @@
 !/使用说明.txt
 !/.gitignore
 !/LICENSE
+!/CHANGELOG.md
+!/docs/
+/docs/*
+!/docs/images/
+/docs/images/*
+!/docs/images/*.png
+!/docs/images/download.svg
