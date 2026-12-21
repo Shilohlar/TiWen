@@ -4,11 +4,11 @@
 
 把一张试卷里的错题，整理成下一次课的练习卷。
 
-[![下载题问 v3.2 Windows 免安装便携版](docs/images/download.svg)](https://github.com/Shilohlar/TiWen/releases/download/v3.2/TiWen-v3.2-Windows-x64.zip)
+[![下载题问 v3.3.1 Windows 免安装便携版](docs/images/download.svg)](https://github.com/Shilohlar/TiWen/releases/download/v3.3.1/TiWen-v3.3.1-Windows-x64.zip)
 
-**[直接下载 ZIP · Windows 64 位 · 30.7 MiB](https://github.com/Shilohlar/TiWen/releases/download/v3.2/TiWen-v3.2-Windows-x64.zip)** 　|　 [正式版发布页](https://github.com/Shilohlar/TiWen/releases/tag/v3.2)
+**[直接下载 ZIP · Windows 64 位 · 31.0 MiB](https://github.com/Shilohlar/TiWen/releases/download/v3.3.1/TiWen-v3.3.1-Windows-x64.zip)** 　|　 [正式版发布页](https://github.com/Shilohlar/TiWen/releases/tag/v3.3.1)　|　[旧版下载](CHANGELOG.md)
 
-[快速上手](#快速上手)　·　[全卷找错题](#全卷找错题)　·　[手机选题](#手机选题)　·　[完整使用说明](使用说明.txt)　·　[更新日志](CHANGELOG.md)
+[新手图解](题问新手图解.pdf)　·　[快速上手](#快速上手)　·　[全卷找错题](#全卷找错题)　·　[手机选题](#手机选题)　·　[完整使用说明](使用说明.txt)　·　[更新日志](CHANGELOG.md)
 
 </div>
 
@@ -16,16 +16,16 @@
 
 ![题问桌面主界面，左侧按标题浏览题库，中间查看重绘的直角三角形，右侧校对题干、考点与参考答案](docs/images/desktop.png)
 
-## v3.3.1 源码版 · 豆包、千问与 DeepSeek
+## 用豆包、千问或 DeepSeek 录题
 
-上方下载的是 **v3.2 正式版**。以下新功能需运行本仓库的 v3.3.1 源码或自行打包。
+解压后打开「题问.exe」，点击左下角的「新手入门」。不使用 AI 时可直接选择「使用离线扫描」。
 
-- **用已有聊天账号**　点左下角「新手入门 → 先练习一次」。正式录题时，选「用聊天助手（免密钥）」，把提问和题图复制到聊天窗口，再将完整回复粘回题问。详见[新手图解（PDF）](题问新手图解.pdf)前 3 页。
+- **用已有聊天账号**　点「先练习一次」。正式录题时，选「用聊天助手（免密钥）」，把提问和题图复制到聊天窗口，再将完整回复粘回题问。详见[新手图解（PDF）](题问新手图解.pdf)前 3 页。
 - **自动识题**　在「AI 设置」中选择服务商，按[使用说明](使用说明.txt)配置开发者密钥。测试和正式使用都可能计费。
 
 ## 快速上手
 
-1. **解压运行。** 下载上方的 `TiWen-v3.2-Windows-x64.zip`，把整个压缩包解压到可写的文件夹。双击 **题问.exe**，保留同级的 `_internal` 文件夹。无需安装 Python。
+1. **解压运行。** 下载上方的 `TiWen-v3.3.1-Windows-x64.zip`，把整个压缩包解压到可写的文件夹。双击 **题问.exe**，保留同级的 `_internal` 文件夹。无需安装 Python。
 2. **录入一道题。** 截图后在题问按 **Ctrl + V**，或点「导入 → 单题图片」。也能直接在题干框输入文字。没有 AI 时，点「扫描去手写」，对照原图调整去笔迹强度，框选残留笔迹，再点「应用净图」。
 3. **保存到题库。** 选择学段和板块，填写考试名称、题目来源和知识点。需要复习的题勾选「错题」，按 **Ctrl + S** 保存。左侧双击标题可再次编辑。
 4. **导出给学生。** 左侧按住 Ctrl 选择多道题，右下角选择 Word 或 PDF，取消「导出时附答案」，再点「导出 → 所选题目合成一卷」。用「导出 → 打开复习资料」查看文件。
@@ -79,8 +79,8 @@
 | 手工录题、离线扫描、题库检索、Word 组卷 | Windows 64 位便携版，无需 AI |
 | 离线文字识别 | Windows 中文 OCR 语言包 |
 | PDF 导出 | 电脑安装 Microsoft Edge 或 Google Chrome |
-| AI 识题、全卷核对与图片答案转录 | 需要支持图片输入的模型。v3.2 在「更多 → 换机与 AI 设置」配置，v3.3.1 可在「AI 设置」选用聊天助手或直连服务 |
-| AI 解答、相似题 | 已登录的 Codex 或兼容 Chat Completions 的模型服务，v3.3.1 也支持手动复制到聊天助手 |
+| AI 识题、全卷核对与图片答案转录 | 需要支持图片输入的模型。在「AI 设置」中选择聊天助手、Codex 或直连服务 |
+| AI 解答、相似题 | 已登录的 Codex 或兼容 Chat Completions 的模型服务，也支持手动复制到聊天助手 |
 
 题库和资料保存在程序目录。使用 AI 时，所选图片、试卷、答案或题干等会发送给配置的服务，可能消耗额度。上传前请先遮挡姓名、考号等信息。离线扫描可能误删浅色印刷线，AI 也可能误读公式或手写内容，请对照原卷核实。本文截图均使用模拟数据。
 
