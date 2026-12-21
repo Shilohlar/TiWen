@@ -31,7 +31,7 @@ class Imports:
         else:
             files=filedialog.askopenfilenames(title='导入当前题的参考答案',filetypes=[KEYS])
             if not files:return
-        if provider['mode']!='离线扫描' and any(not isinstance(f,str) or Path(f).suffix.lower() not in ('.txt','.docx') for f in files):
+        if provider['mode'] not in ('离线扫描',MANUAL) and any(not isinstance(f,str) or Path(f).suffix.lower() not in ('.txt','.docx') for f in files):
             if not messagebox.askokcancel('答案识别','将把所选答案图像或 PDF 页面交给 '+provider['mode']+' 识别。请先遮挡个人信息。'):return
         self.background(lambda progress:answer_text(files,progress),self.show_answer)
     def show_answer(self,s):
@@ -79,7 +79,8 @@ class Imports:
             return paths
         paths=source('① 试卷照片或 PDF，按页序添加',PAPER)
         keys=source('② 标准答案（可选）  ·  图片 / PDF / TXT / DOCX',KEYS)
-        tk.Label(f,text='按批改痕迹和参考答案核对。无答案时仅复算可可靠判定的客观题。\n每次导入一名学生的试卷，先遮挡姓名和学号。确认后将发送所选文件的\n页面或文字给 '+provider['mode']+'，可能消耗额度。识别后先预览，不直接写入题库。',justify='left',fg='#6f5028').pack(anchor='w',pady=8)
+        tip='每次导入一名学生的试卷。遮挡身份信息后，按提示分批复制图片和提问到聊天软件，\n再粘贴每批完整回复。图片较多时建议使用 API 直连。' if provider['mode']==MANUAL else '按批改痕迹和参考答案核对。无答案时仅复算可可靠判定的客观题。\n每次导入一名学生的试卷，先遮挡姓名和学号。确认后将发送所选文件的\n页面或文字给 '+provider['mode']+'，可能消耗额度。识别后先预览，不直接写入题库。'
+        tk.Label(f,text=tip,justify='left',fg='#6f5028').pack(anchor='w',pady=8)
         def start():
             if not paths:return messagebox.showinfo('全卷导入','请先添加试卷。',parent=win)
             grade,name=stage.get(),exam.get().strip();win.destroy()

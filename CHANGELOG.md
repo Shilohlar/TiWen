@@ -2,6 +2,12 @@
 
 [下载最新便携版](https://github.com/Shilohlar/TiWen/releases/latest) · [返回使用教程](README.md) · [所有源码标签](https://github.com/Shilohlar/TiWen/tags)
 
+## v3.3 · 本地测试版
+
+- 新增豆包（火山方舟）、千问（阿里云百炼）和 DeepSeek 的 API 预设。可以用内置算式和随机图片分别检测文字和识图能力。密钥只在本次运行中使用。
+- 新增聊天助手。没有 API Key 时，可手动复制提问和图片，粘贴模型返回的 JSON，校对后入库。
+- 保留离线扫描、Codex 和自定义接口。配置方法见 [使用说明](使用说明.txt)。
+
 ## [v3.2](https://github.com/Shilohlar/TiWen/releases/tag/v3.2) · 全卷核对与答案导入
 
 - 按页导入一名学生的试卷照片或 PDF，可附标准答案。预览中显示原题截图、学生作答、判断依据和参考答案。

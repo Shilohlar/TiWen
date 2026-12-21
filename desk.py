@@ -36,13 +36,14 @@ class BankView(ttk.Treeview):
         role='变式' if d.get('group') else ('原题' if only else '')
         line=' · '.join(filter(None,['错题' if d.get('wrong') else '',d['stage'],d['topic'],role,short]))
         self.insert('','end',iid=str(index),text=fit(title)+'\n'+fit(line),tags=('alt',) if index%2 else ())
-class Desk(Imports):
+from ai_ui import AISettings
+class Desk(AISettings,Imports):
     def __init__(self,w,home=HOME):
         self.w=w;self.home=home;home.mkdir(parents=True,exist_ok=True)
         self.db=sqlite3.connect(home/'题库.sqlite')
         self.db.execute('create table if not exists bank(id integer primary key,info text,photo blob)')
         self.busy=False;self.current=None;self.im=None;self.figure=None;self.dirty=False
-        w.title('题问  3.2   |   数学备课室');w.geometry('1280x810');w.minsize(1024,650);w.configure(bg='#eef2f5')
+        w.title('题问  3.3   |   数学备课室');w.geometry('1280x810');w.minsize(1024,650);w.configure(bg='#eef2f5')
         if float(w.tk.call('tk','scaling'))>w.winfo_screenwidth()/830:w.tk.call('tk','scaling',max(1.18,w.winfo_screenwidth()/830))
         w.option_add('*Font',('Microsoft YaHei UI',10))
         st=ttk.Style();st.theme_use('clam');st.configure('TCombobox',padding=5);st.configure('TEntry',padding=5)
@@ -74,6 +75,7 @@ class Desk(Imports):
         menu(bar,'导出',[('打开复习资料',lambda:os.startfile(self.target())),('',None),('专项训练（错题优先）',self.training),('当前题目',self.single),('整组相似题（含原题）',self.export_group),('',None),('所选题目合成一卷',lambda:self.batch(False)),('所选题目按板块分卷',lambda:self.batch(True))],'right')
         button(bar,'保存',self.save,True,'right')
         bottom=pane(w,'#dfe9ed','bottom')
+        button(bottom,'AI 设置',self.setup)
         self.msg=label(bottom,'Ctrl + V 粘贴截图    /    Ctrl + S 保存    /    '+str(home))
         self.include=tk.BooleanVar(value=True)
         self.fmt=ttk.Combobox(bottom,values=['Word','PDF'],state='readonly',width=7)
@@ -144,14 +146,13 @@ class Desk(Imports):
         w.report_callback_exception=lambda t,e,tb:messagebox.showerror('题问',str(e))
         self.refresh();self.fill({})
         pref=home/'偏好.json'
-        if pref.exists():
-            try:provider.update(json.loads(pref.read_text('utf8')))
-            except ValueError:pass
+        provider['manual']=self.relay
+        preferences(pref)
         if provider['mode']=='Codex':
             try:ai_command()
-            except ValueError:provider['mode']='离线扫描'
+            except ValueError:provider['mode']=MANUAL
         self.mode()
-        if provider['mode']=='离线扫描' and not pref.exists() and home==HOME:self.w.after(500,self.setup)
+        if home==HOME and (provider['mode']==MANUAL and not pref.exists() or provider['mode'] in PRESETS and not provider['key']):self.w.after(500,self.setup)
     def changed(self,e):
         if e.widget.edit_modified():self.dirty=True;e.widget.edit_modified(False)
     def ok(self):
@@ -172,7 +173,7 @@ class Desk(Imports):
         self.scan=d.get('scan',0);self.boxes=d.get('boxes',[])
         try:self.figure=clean(self.im,self.scan-1,self.boxes) if self.scan and self.im else graph(self.draw)
         except Exception as e:self.figure=None;self.draw=[];self.warn='重绘失败，请重试。'+str(e)
-        self.note.config(text=self.warn or '离线扫描可淡化彩笔和浅色铅笔。请核对净图，双击可放大。AI 操作会将题目发给所选服务。')
+        self.note.config(text=self.warn or '离线扫描可淡化彩笔和浅色铅笔。请核对净图，双击可放大。使用直连服务前请遮挡个人信息。')
         self.switch('净图' if self.figure else '原图');self.dirty=False
     def new(self,im=None):
         if not self.ok():return
@@ -181,35 +182,10 @@ class Desk(Imports):
     def pick(self):
         f=filedialog.askopenfilename(filetypes=[('照片','*.jpg *.png *.jpeg *.bmp *.webp'),('全部','*.*')])
         if f:self.new(ImageOps.exif_transpose(Image.open(f)).convert('RGB'))
-    def setup(self):
-        if self.busy:return
-        win=tk.Toplevel(self.w);win.title('换机与 AI 设置');win.transient(self.w);win.grab_set()
-        f=tk.Frame(win,padx=22,pady=16);f.pack()
-        tk.Label(f,text='选择识题方式',font=('Microsoft YaHei UI',14,'bold')).pack(anchor='w')
-        tk.Label(f,text='离线扫描无需安装 GPT 或技能包。复制整个题问文件夹即可换机。\nCodex 模式需本机已安装并登录 Codex。其他 AI 需支持 Chat Completions，\n识图还需要视觉模型。仅在你点击 AI 功能时发送当前题目。',justify='left').pack(anchor='w',pady=10)
-        vars={}
-        for k,name in [('mode','使用方式'),('url','接口根地址（含 /v1）'),('model','模型名称'),('key','密钥（仅本次运行）')]:
-            line=tk.Frame(f);line.pack(fill='x',pady=4)
-            tk.Label(line,text=name,width=20,anchor='w').pack(side='left')
-            v=vars[k]=tk.StringVar(value=provider[k])
-            entry=ttk.Combobox(line,textvariable=v,state='readonly',values=['离线扫描','Codex','兼容接口']) if k=='mode' else ttk.Entry(line,textvariable=v,show='•' if k=='key' else '')
-            entry.pack(fill='x',expand=True)
-        def accept():
-            vals={k:v.get().strip() for k,v in vars.items()}
-            if vals['mode']=='兼容接口':
-                if not vals['model'] or not vals['url']:return messagebox.showinfo('请填写','需要接口地址和模型名称。',parent=win)
-                if not messagebox.askyesno('确认模型服务','识题将发送图片，解答与出题将发送题干和考点到\n'+vals['url']+'\n请确认服务可信。',parent=win):return
-            provider.update(vals)
-            (self.home/'偏好.json').write_text(json.dumps({k:v for k,v in vals.items() if k!='key'}),'utf8')
-            self.mode();win.destroy()
-        actions=tk.Frame(f);actions.pack(fill='x',pady=8)
-        self.action(actions,'应用',accept,True,'right')
-        self.action(actions,'打开 Codex 官网',lambda:os.startfile('https://chatgpt.com/codex'))
-        self.center(win)
     def mode(self):
         offline=provider['mode']=='离线扫描'
         self.ai.config(text='离线扫描' if offline else 'AI 识题',command=self.scanner if offline else lambda:self.run(True))
-        self.msg.config(text=provider['mode']+'　·　更多 → 换机与 AI 设置　·　Ctrl + V 粘贴截图')
+        self.msg.config(text=provider['mode']+'　·　Ctrl + V 粘贴截图　·　Ctrl + S 保存')
     def scanner(self):
         if self.busy:return
         if not self.im:return messagebox.showinfo('离线扫描','请先导入或粘贴一张单题图片。')
@@ -382,7 +358,7 @@ class Desk(Imports):
         line=tk.Frame(frame);line.pack(fill='x',pady=6)
         c=ttk.Combobox(line,values=['1 道','2 道','3 道','4 道','5 道'],width=7,state='readonly');c.current(2);c.pack(side='left')
         level=ttk.Combobox(line,values=['巩固基础','同等难度','提高难度','由易到难'],width=14,state='readonly');level.current(1);level.pack(side='right')
-        tk.Label(frame,text='AI 会在线处理题干、考点和重绘数据。',fg='#4a666c').pack(pady=8)
+        tk.Label(frame,text='使用所选方式处理题干、考点和重绘数据。',fg='#4a666c').pack(pady=8)
         def start():
             n=c.current()+1;mode=level.get();win.destroy();self.assist(n,mode)
         self.action(frame,'生成相似题',start,True,'right')
@@ -498,7 +474,7 @@ class Desk(Imports):
         if not self.im:return messagebox.showinfo('题问','请先导入照片。')
         old=self.info()
         if old['body'] and not messagebox.askyesno('重新识别','识别完成后会替换当前题干，继续？'):return
-        self.setbusy(True,'正在精读题图并重绘，请稍候…' if online else '正在离线识别…')
+        self.setbusy(True,('请在聊天助手中导入回复' if provider['mode']==MANUAL else '正在精读题图并重绘，请稍候…') if online else '正在离线识别…')
         def finish(d,error):
             self.setbusy(False,'识别未完成' if error else '已识别 · 校对后请保存')
             if error:return messagebox.showerror('识别失败',error)
@@ -582,6 +558,8 @@ if __name__=='__main__':
             app.store_series([app.info()]);assert len(app.rows)==2
             assert qr('http://127.0.0.1/').width>50
             assert (BASE/'mobile.html').exists()
+            assert len(PRESETS)==3
+            assert all(u.startswith('https://') for u,_,_,_ in PRESETS.values())
             from papers import images,local_text
             answer_file=Path(tmp)/'answer.docx'
             word([dict(app.info(),draw=[])],answer_file,'自检')
