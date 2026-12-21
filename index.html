@@ -1,0 +1,76 @@
+<!doctype html><html lang="zh-CN"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>拾题 · 数学题库</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f8;color:#172f3b;font:15px/1.65 'Microsoft YaHei',sans-serif}header,nav,.row,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{background:#103b3d;color:white;padding:18px 5%}header b{font-size:21px}small,.muted{color:#60747e;font-size:13px}header small{color:#bfdbd4}button,input,textarea,select{font:inherit;color:inherit;border:1px solid #d5dfe2;border-radius:8px;background:white;padding:8px 13px;max-width:100%}button{cursor:pointer;color:#24444d;font-weight:500}button:hover{border-color:#168575;color:#087464;background:#effaf7}.primary{background:#087969;border-color:#087969;color:white}.end{margin-left:auto}main{width:91%;max-width:1260px;margin:30px auto}aside,article,footer,.box{background:white;border:1px solid #dfe6e9;border-radius:14px;padding:20px}aside{align-self:start;padding:13px}aside button{display:flex;justify-content:space-between;width:100%;border:none;text-align:left}aside b{display:block;padding:15px 12px 5px;color:#64808a;font-size:13px}.active{background:#dff3ed;color:#076e5d;font-weight:bold}.grid{display:grid;grid-template-columns:224px 1fr;gap:24px}h1,h2{margin:0;font-size:24px}h2{font-size:19px}article,footer{margin-top:14px}article p{white-space:pre-wrap;overflow-wrap:anywhere;font-size:17px;margin:14px 0 0 26px}.chip{background:#edf6f4;color:#116657;border-radius:5px;padding:3px 9px;font-size:13px}.link{border:0;padding:3px 7px;font-size:14px}.danger{color:#a74e40}input[type=checkbox]{accent-color:#087969;width:17px;height:17px;vertical-align:middle}footer{position:sticky;bottom:10px;box-shadow:0 5px 20px #1232}dialog{width:min(1160px,96%);border:none;border-radius:16px;padding:25px;color:inherit}dialog::backdrop{background:#0c253a88}.cols{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin:18px 0}#drop{background:#f1f7f6;border:2px dashed #b6d4cd;border-radius:12px;min-height:270px;display:grid;place-items:center;text-align:center;padding:10px;cursor:pointer}img{max-width:100%;max-height:52vh}textarea,#tag{width:100%}textarea{resize:vertical}label{font-size:14px}#symbols button{padding:3px 8px;margin:2px}#status{color:#996026;font-size:14px;margin:10px 0}#empty{text-align:center;padding:70px 10px;margin-top:20px}#empty strong{display:block;color:#198473;font:italic 38px Georgia;margin-bottom:20px}#query{width:310px}details{margin:12px 0 0 26px;white-space:pre-wrap}summary{cursor:pointer;color:#087969}#msg{overflow-wrap:anywhere;color:#087969}button:disabled{opacity:.55;cursor:wait}@media(max-width:850px){.grid,.cols{grid-template-columns:1fr}aside{max-height:185px;overflow:auto}}
+</style>
+<header><b>∑　拾题</b><small>数学题库　 /　 本机离线版</small><button class=end onclick="api('folder')">打开资料夹</button><button onclick="edit()">＋ 录入新题</button></header>
+<main class=grid><aside id=tree></aside><section><nav><h1 id=title></h1><small id=count></small><input class=end id=query placeholder="搜索题干、知识点、来源或答案"></nav>
+<div class=row style="margin-top:18px"><label><input type=checkbox id=all> 全选当前结果</label><button class=link id=clear>清空已选</button><button class=link id=undo hidden>撤销上次移除</button></div>
+<div id=cards></div><footer><b id=total></b><select id=mode><option>按学段和板块分文件</option><option>合成一份练习卷</option></select><label><input id=answers type=checkbox> 附答案</label><label><input id=space type=checkbox checked> 留答题区</label><button class="end primary" id=exp>导出 Word</button></footer><p id=msg></p></section></main>
+<dialog id=dlg><nav><h2 id=heading>录入新题</h2><button class=end onclick="$('dlg').close()">关闭 ×</button></nav>
+<div class=cols><section><div id=drop><div id=hint><h2>＋ 选择题目照片</h2><p>也可拖入照片或按 Ctrl + V 粘贴截图</p><small>建议一图一题，裁掉无关文字</small></div><img id=pic hidden></div><input type=file accept="image/*" hidden id=file>
+<div class=row style="margin-top:10px"><button onclick="$('file').click()">选照片</button><button id=rotate>旋转</button><button id=ocr>重新识别</button><button id=remove>去掉图片</button></div>
+<p><label><input id=show type=checkbox> 在 Word 题干下附原图（适合几何题）</label></p><div id=status></div><small>照片保存在本机。请重点核对指数、分式、根号和图形标注。</small></section>
+<section><div class=row><select id=stage></select><select id=topic></select></div><p><input id=tag placeholder="知识点或来源，例如 顶点式 · 期中卷第 8 题"></p>
+<label>题干（可直接输入或校对识别结果）<textarea id=body rows=7></textarea></label><div id=symbols></div><p><label>答案与解析（选填）<textarea id=answer rows=4></textarea></label></p></section></div>
+<nav><small>保存后可在题库中随时修改</small><button class=end id=again>保存并继续</button><button class=primary id=save>保存到题库</button></nav></dialog>
+<script>
+const $=id=>document.getElementById(id),cats={初中:'数与式 方程与不等式 函数 三角形与四边形 圆 图形变换与坐标 统计与概率 综合应用'.split(' '),高中:'集合与逻辑 函数与导数 三角函数与解三角形 平面向量 数列 不等式 立体几何 解析几何 复数 计数与概率统计 综合应用'.split(' ')};
+let rows=[],visible=[],s='',t='',chosen=new Set(),current=null,img='',field=$('body'),last,version=0;
+async function api(k,v={}){
+let r=await fetch('/'+k,{method:'POST',headers:{'X-Key':'__TOKEN__'},body:JSON.stringify(v)}),a=await r.json();if(!r.ok)throw Error(a);return a}
+window.onunhandledrejection=e=>alert('操作未完成，请检查题库窗口是否仍在运行。\n'+e.reason.message)
+function el(tag,txt,cl=''){let a=document.createElement(tag);a.textContent=txt;a.className=cl;return a}
+function btn(txt,fn){let b=el('button',txt,'link');b.onclick=fn;return b}
+function render(){
+let tree=$('tree');tree.replaceChildren();
+function item(a,b){let node=btn(b||a||'全部题目',()=>{s=a;t=b;render()});node.className=s===a&&t===b?'active':'';node.append(el('small',rows.filter(r=>(!a||a===r.stage)&&(!b||b===r.topic)).length));tree.append(node)}
+item('','');for(let a in cats){tree.append(el('b',a+'数学'));item(a,'');for(let b of cats[a])item(a,b)}
+visible=rows.filter(r=>(!s||s===r.stage)&&(!t||t===r.topic)&&[r.body,r.tag,r.answer,r.topic].join(' ').toLowerCase().includes($('query').value.trim().toLowerCase()))
+$('title').textContent=t||s||'全部题目';$('count').textContent=visible.length+' 题';$('cards').replaceChildren()
+if(!visible.length){let a=el('div','','box');a.id='empty';a.innerHTML='<strong>y = ax² + bx + c</strong><h2>'+(rows.length?'这里暂时没有匹配的题目':'从第一道题开始')+'</h2><p class=muted>导入照片，校对题干，按板块整理复习资料。</p>';a.append(btn('＋ 录入新题',()=>edit()));$('cards').append(a)}
+for(let r of visible){
+let a=el('article',''),bar=el('div','','row'),c=el('input','');c.type='checkbox';c.checked=chosen.has(r.id);c.onchange=()=>{c.checked?chosen.add(r.id):chosen.delete(r.id);sync()}
+let del=btn('移除',async()=>{if(confirm('从题库移除此题？')){await api('hide',{id:r.id,active:false});last=r.id;$('undo').hidden=false;chosen.delete(r.id);await refresh()}});del.classList.add('danger')
+bar.append(c,el('span',r.stage+' · '+r.topic,'chip'),el('small',r.tag),el('small',r.has?'含原图':'','end'),btn('编辑',()=>edit(r)),del);a.append(bar,el('p',r.body))
+if(r.answer){let d=el('details','');d.append(el('summary','查看答案'),el('div',r.answer));a.append(d)}
+$('cards').append(a)}
+sync()}
+function sync(){$('total').textContent='已选 '+chosen.size+' 题';$('all').checked=!!visible.length&&visible.every(r=>chosen.has(r.id));$('all').indeterminate=!$('all').checked&&visible.some(r=>chosen.has(r.id))}
+async function refresh(){rows=await api('list');render()}
+$('query').oninput=render;$('all').onchange=()=>{visible.forEach(r=>$('all').checked?chosen.add(r.id):chosen.delete(r.id));render()};$('clear').onclick=()=>{chosen.clear();render()}
+$('undo').onclick=async()=>{await api('hide',{id:last,active:true});$('undo').hidden=true;await refresh()}
+$('exp').onclick=async()=>{if(!chosen.size)return alert('请先勾选要导出的题目。');$('exp').disabled=true;try{$('msg').textContent='已导出到 '+await api('export',{ids:[...chosen],answers:$('answers').checked,space:$('space').checked,split:!$('mode').selectedIndex})}finally{$('exp').disabled=false}}
+for(let a in cats)$('stage').add(new Option(a,a))
+function topics(){$('topic').replaceChildren(...cats[$('stage').value].map(b=>new Option(b,b)))}
+$('stage').onchange=topics
+function picture(v){img=v;$('pic').hidden=!v;$('hint').hidden=!!v;$('pic').src=v;$('status').textContent='';version++}
+async function edit(r=null,keep=false){
+current=r;field=$('body');for(let k of ['body','answer','tag'])$(k).value=r?.[k]||''
+if(!keep){$('stage').value=r?.stage||s||'初中';topics();$('topic').value=r?.topic||t||cats[$('stage').value][0]}
+$('show').checked=!!r?.show;$('heading').textContent=r?'编辑题目':'录入新题';picture(r?.has?await api('image',{id:r.id}):'');$('dlg').showModal()}
+$('dlg').onclose=()=>version++
+async function read(){
+if(!img)return;if($('body').value&&!confirm('用识别结果替换当前题干？'))return
+let n=++version,old=$('body').value;$('status').textContent='正在本机识别…'
+try{let a=await api('ocr',{image:img});if(n!==version)return
+if(a&&old===$('body').value){$('body').value=a;$('status').textContent='识别完成，请对照原图校对。'}else $('status').textContent='保留了当前题干，可重新识别或手动输入。'}
+catch(e){if(n===version)$('status').textContent=e.message}}
+async function loadPhoto(f,rot=false){
+if(!f)return
+let n=++version,b=new Image();b.src=rot?img:URL.createObjectURL(f)
+try{await b.decode()}catch{return alert('无法读取图片，请换用 JPG 或 PNG。')}finally{if(!rot)URL.revokeObjectURL(b.src)}
+if(n!==version)return
+let scale=Math.min(1,3000/Math.max(b.width,b.height)),w=Math.round(b.width*scale),h=Math.round(b.height*scale),c=document.createElement('canvas');c.width=rot?h:w;c.height=rot?w:h;let ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);if(rot){ctx.translate(h,0);ctx.rotate(Math.PI/2)}ctx.drawImage(b,0,0,w,h);picture(c.toDataURL('image/jpeg',.95));read()}
+$('drop').onclick=()=>$('file').click();$('file').onchange=e=>{loadPhoto(e.target.files[0]);e.target.value=''}
+$('drop').ondragover=e=>e.preventDefault();$('drop').ondrop=e=>{e.preventDefault();loadPhoto(e.dataTransfer.files[0])}
+document.onpaste=e=>{if($('dlg').open&&e.clipboardData.files.length){e.preventDefault();loadPhoto(e.clipboardData.files[0])}}
+$('ocr').onclick=read;$('rotate').onclick=()=>img&&loadPhoto(img,true);$('remove').onclick=()=>picture('')
+for(let k of ['body','answer'])$(k).onfocus=()=>field=$(k)
+for(let x of '² ³ √ π ± × ÷ ≤ ≥ ≠ ∠ ° △ ⊥ ∥ ∈ ∞ α β θ ₁ ₂'.split(' '))$('symbols').append(btn(x,()=>{field.setRangeText(x,field.selectionStart,field.selectionEnd,'end');field.focus()}))
+async function save(more){
+let v={id:current?.id,image:img,show:$('show').checked};for(let k of ['stage','topic','tag','body','answer'])v[k]=$(k).value
+if(!v.body.trim())return alert('请填写题干。')
+$('save').disabled=$('again').disabled=true
+try{await api('save',v);s=v.stage;t=v.topic;$('query').value='';$('msg').textContent='已保存至 '+s+' · '+t;await refresh();if(more)edit(null,true);else $('dlg').close()}finally{$('save').disabled=$('again').disabled=false}}
+$('save').onclick=()=>save(false);$('again').onclick=()=>save(true);refresh()
+</script></html>
