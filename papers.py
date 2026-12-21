@@ -54,7 +54,7 @@ def vision(req,pics):
         files=[]
         for i,im in enumerate(pics):
             f=Path(td)/('p%d.jpg'%i);im.save(f,'JPEG',quality=94);files.append(f)
-        if provider['mode']=='兼容接口':s=other(req,files)
+        if provider['mode'] in (*API_MODES,MANUAL):s=other(req,files)
         elif provider['mode']=='Codex':
             args=ai_command()
             for f in files:args+=['-i',str(f)]
@@ -132,7 +132,9 @@ def analyze(paths,answers,stage,exam,progress):
             result=check_batch(group,key,stage,exam,start,count)
             if not result:failed.append(f'第 {start+1} 至 {start+count} 页未识别到题目')
             rows.extend(result)
+        except Cancelled:raise
         except Exception as e:
+            if provider['mode'] in API_MODES and not rows and 'HTTP ' in str(e):raise
             failed.append(f'第 {start+1} 至 {start+count} 页未完成：{e}')
         start+=count;group=group[count:]
     if not rows:raise ValueError('\n'.join(failed) or '未识别到有效题目。')

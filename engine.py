@@ -1,3 +1,4 @@
+from ai_services import *
 import os,sys,subprocess,json,shutil,tempfile,re,io,math
 from pathlib import Path
 from PIL import Image,ImageDraw,ImageFont,ImageOps
@@ -18,9 +19,9 @@ def read_image(im,online=True):
         f=Path(td)/'question.png'
         im=im.copy();im.thumbnail((3200,3200));im.save(f)
         if online:
-            if provider['mode']=='兼容接口':
+            if provider['mode'] in (*API_MODES,MANUAL):
                 text=other(prompt,f)
-                d=json.loads(text[text.index('{'):text.rindex('}')+1])
+                d=parsed(text)
                 if not d.get('body'):raise ValueError('请检查模型的图片识别能力。')
                 return d
             cmd=ai_command()+['-i',str(f),'-']
@@ -29,7 +30,7 @@ def read_image(im,online=True):
         if p.returncode:raise ValueError(p.stderr.decode('utf8','replace')[-650:] or '无法识别，请检查登录及网络')
         text=p.stdout.decode('utf8').strip()
         if not online:return {'body':text,'warn':'离线识别仅供参考，请核对公式和图形。'}
-        d=json.loads(text[text.index('{'):text.rindex('}')+1])
+        d=parsed(text)
         if not d.get('body'):raise ValueError('未识别到试题，请裁剪后重试。')
         return d
 def graph(items):
@@ -135,14 +136,13 @@ def tutor(d,count=0,level='同等难度'):
     else:
         request+='围绕原题的同一核心考点与解法，自编'+str(count)+'道'+level+'的独立新题。改变条件、设问或情境，互不重复。每题可独立使用，绝不能引用“原题”“上图”。每题独立验算，确保答案唯一或解集完整。禁止编造出处。返回{"items":[{"title":"概括考点与本题任务的短标题","body":"题干","answer":"结论与解析","tags":"知识点","draw":[]}]}。有图题请为新题准确重绘，能用文字完整描述则可省图，不可只写如图。'
     request+='\n制图坐标规范：'+prompt[prompt.index('draw是'):prompt.index('检查标记')]+ '\n题目数据：'+json.dumps(base,ensure_ascii=False)
-    if provider['mode']=='兼容接口':text=other(request)
+    if provider['mode'] in (*API_MODES,MANUAL):text=other(request)
     else:
         with tempfile.TemporaryDirectory() as td:
             p=subprocess.run(ai_command()+['-'],input=request.encode(),capture_output=True,cwd=td,timeout=300,creationflags=subprocess.CREATE_NO_WINDOW)
         if p.returncode:raise ValueError(p.stderr.decode('utf8','replace')[-500:] or '请检查 Codex 登录和网络')
         text=p.stdout.decode('utf8').strip()
-    try:data=json.loads(text[text.index('{'):text.rindex('}')+1])
-    except ValueError:raise ValueError('AI 未返回完整内容，请重试或减少题数。')
+    data=parsed(text)
     if data.get('error'):raise ValueError(data['error'])
     def check(x):
         if not isinstance(x,str) or not x.strip():raise ValueError('内容不完整，请重新生成。')
@@ -158,29 +158,6 @@ def tutor(d,count=0,level='同等难度'):
         rows.append(dict(title=str(item.get('title') or '').strip(),stage=d['stage'],topic=d['topic'],tags=item.get('tags') or d['tags'],exam='',source='AI 自编',body=body,answer=check(item.get('answer')),draw=draw,warn='AI 自编题，请核对条件、答案和图示。'))
     if not rows:raise ValueError('没有获得新的相似题，请重试。')
     return rows
-
-import urllib.parse,urllib.request,base64
-provider={'mode':'Codex','url':'http://127.0.0.1:11434/v1','model':'','key':''}
-def other(request,file=None):
-    url=provider['url'].rstrip('/')
-    dest=urllib.parse.urlsplit(url)
-    if not (dest.scheme=='https' or (dest.scheme=='http' and dest.hostname in ('127.0.0.1','localhost','::1'))) or not dest.hostname or dest.username or dest.query or dest.fragment:
-        raise ValueError('远程接口须填 HTTPS 地址，本机接口可用 http://127.0.0.1。')
-    if not provider['model']:raise ValueError('请在 AI 设置中填写模型名称。')
-    message=request
-    if file:
-        message=[{'type':'text','text':request}]
-        for path in (file if isinstance(file,list) else [file]):
-            mime='image/png' if path.suffix=='.png' else 'image/jpeg'
-            message.append({'type':'image_url','image_url':{'url':'data:'+mime+';base64,'+base64.b64encode(path.read_bytes()).decode()}})
-    body=json.dumps({'model':provider['model'],'messages':[{'role':'user','content':message}],'stream':False}).encode()
-    headers={'Content-Type':'application/json'}
-    if provider['key']:headers['Authorization']='Bearer '+provider['key']
-    req=urllib.request.Request(url+'/chat/completions',data=body,headers=headers)
-    class NoRedirect(urllib.request.HTTPRedirectHandler):
-        def redirect_request(self,*args):return None
-    with urllib.request.build_opener(NoRedirect).open(req,timeout=240) as r:
-        return json.load(r)['choices'][0]['message']['content']
 
 def question_title(d):
     explicit=' '.join(str(d.get('title') or '').split())
