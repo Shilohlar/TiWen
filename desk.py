@@ -7,13 +7,41 @@ from collections import defaultdict
 try:ctypes.windll.shcore.SetProcessDpiAwareness(1)
 except:pass
 HOME=Path(sys.executable).parent if getattr(sys,'frozen',False) else BASE
+class BankView(ttk.Treeview):
+    def __init__(self,parent,scroll):
+        from tkinter.font import Font
+        self.font=Font(family='Microsoft YaHei UI',size=10)
+        style=ttk.Style()
+        style.configure('Bank.Treeview',rowheight=self.font.metrics('linespace')*2+14,font=self.font,background='#f4f8f9',foreground='#143d41',fieldbackground='#f4f8f9',borderwidth=0,indent=0)
+        style.map('Bank.Treeview',background=[('selected','#087768')],foreground=[('selected','white')])
+        super().__init__(parent,show='tree',selectmode='extended',style='Bank.Treeview',yscrollcommand=scroll.set)
+        self.column('#0',width=max(218,self.font.measure('题'*15)+28),stretch=True,minwidth=150)
+        self.tag_configure('alt',background='#e8f1f1')
+    def curselection(self):
+        return sorted(int(i) for i in self.selection())
+    def select_set(self,a,b=None):
+        stop=len(self.get_children()) if b=='end' else (a if b is None else b)+1
+        self.selection_set([str(i) for i in range(a,stop)])
+    def add_row(self,index,n,d,only):
+        def fit(t):
+            cut=t[:70]
+            width=self.column('#0','width')-28
+            if self.font.measure(cut)<=width:return cut
+            while cut and self.font.measure(cut+'…')>width:cut=cut[:-1]
+            return cut+'…'
+        title=question_title(d)
+        number=re.match(r'^\s*(?:第\s*)?(\d{1,3})\s*(?:题|[.．、:：])',d.get('body',''))
+        short='第'+number[1]+'题' if number else '#'+str(n)
+        role='变式' if d.get('group') else ('原题' if only else '')
+        line=' · '.join(filter(None,['错题' if d.get('wrong') else '',d['stage'],d['topic'],role,short]))
+        self.insert('','end',iid=str(index),text=fit(title)+'\n'+fit(line),tags=('alt',) if index%2 else ())
 class Desk:
     def __init__(self,w,home=HOME):
         self.w=w;self.home=home;home.mkdir(parents=True,exist_ok=True)
         self.db=sqlite3.connect(home/'题库.sqlite')
         self.db.execute('create table if not exists bank(id integer primary key,info text,photo blob)')
         self.busy=False;self.current=None;self.im=None;self.figure=None;self.dirty=False
-        w.title('题问  3.0   |   数学备课室');w.geometry('1280x810');w.minsize(1024,650);w.configure(bg='#eef2f5')
+        w.title('题问  3.1   |   数学备课室');w.geometry('1280x810');w.minsize(1024,650);w.configure(bg='#eef2f5')
         if float(w.tk.call('tk','scaling'))>w.winfo_screenwidth()/830:w.tk.call('tk','scaling',max(1.18,w.winfo_screenwidth()/830))
         w.option_add('*Font',('Microsoft YaHei UI',10))
         st=ttk.Style();st.theme_use('clam');st.configure('TCombobox',padding=5);st.configure('TEntry',padding=5)
@@ -55,16 +83,20 @@ class Desk:
         line=pane(left,'white');self.count=label(line,'题库',size=12)
         button(line,'全选',lambda:self.list.select_set(0,'end'),False,'right')
         self.search=tk.StringVar();entry=ttk.Entry(left,textvariable=self.search,width=24);entry.pack(fill='x',padx=8)
-        label(pane(left,'white'),'搜索题干、考点、考试或来源','#627a82',9)
+        label(pane(left,'white'),'搜索标题、考点、题干或来源','#627a82',9)
+        self.stage_filter=ttk.Combobox(left,state='readonly',values=['全部学段',*cats],width=12)
+        self.stage_filter.current(0);self.stage_filter.pack(fill='x',padx=8)
+        self.stage_filter.bind('<<ComboboxSelected>>',lambda e:self.refresh())
         self.only=tk.BooleanVar(value=False)
         tk.Checkbutton(left,text='只看当前相似题组',variable=self.only,command=self.refresh,bg='white',activebackground='white',fg='#075f55').pack(anchor='w',padx=6,pady=4)
         menu(pane(left,'white'),'错题与组卷',[('所选标为错题',lambda:self.mark(True)),('所选取消错题',lambda:self.mark(False)),('专项训练（错题优先）',self.training),('刷新题库',self.refresh)])
         holder=pane(left,'white',fill='both',expand=True)
         scroll=ttk.Scrollbar(holder);scroll.pack(side='right',fill='y')
-        self.list=tk.Listbox(holder,selectmode='extended',exportselection=False,width=24,relief='flat',bg='#f4f8f9',fg='#153c48',selectbackground='#087768',activestyle='none',highlightthickness=0,yscrollcommand=scroll.set,font=('Microsoft YaHei UI',10))
+        self.list=BankView(holder,scroll)
         scroll.config(command=self.list.yview)
         self.list.pack(fill='both',expand=True,padx=5);self.list.bind('<Double-1>',self.openrow)
         self.list.bind('<Return>',self.openrow)
+        self.list.bind('<<TreeviewSelect>>',self.selection_note)
         self.search.trace_add('write',lambda *_:self.refresh())
         label(pane(left,'white'),'双击编辑   ·   Ctrl / Shift 多选','#627a82',9)
         panel=tk.PanedWindow(main,orient='horizontal',bg='#eef2f5',sashwidth=9,bd=0);panel.pack(fill='both',expand=True,padx=8)
@@ -77,7 +109,7 @@ class Desk:
         self.canvas.bind('<Configure>',lambda e:self.paint());self.canvas.bind('<Double-1>',lambda e:self.zoom())
         self.note=tk.Label(media,bg='#fff6e2',fg='#885617',anchor='w',justify='left',wraplength=280,padx=10,pady=10);self.note.pack(fill='x',padx=8,pady=7)
         media.bind('<Configure>',lambda e:self.note.config(wraplength=max(200,e.width-40)))
-        self.v={k:tk.StringVar() for k in ['stage','topic','tags','exam','source']}
+        self.v={k:tk.StringVar() for k in ['stage','topic','title','tags','exam','source']}
         line=pane(edit,'white');label(line,'归档',size=12)
         for k,opts,l in [('stage',list(cats),6),('topic',cats['初中'],17)]:
             c=ttk.Combobox(line,textvariable=self.v[k],values=opts,state='readonly',width=l);c.pack(side='left',padx=5,pady=6)
@@ -85,7 +117,7 @@ class Desk:
             else:self.topic=c
         self.wrong=tk.BooleanVar(value=False)
         tk.Checkbutton(line,text='错题',variable=self.wrong,bg='white',fg='#ae4a16',command=lambda:setattr(self,'dirty',True)).pack(side='right',padx=8)
-        for k,name in [('tags','知识点'),('exam','考试名称'),('source','题目来源')]:
+        for k,name in [('title','题目标题'),('tags','知识点'),('exam','考试名称'),('source','题目来源')]:
             line=pane(edit,'white');label(line,name).configure(width=7,anchor='w')
             ttk.Entry(line,textvariable=self.v[k]).pack(side='left',fill='x',expand=True,padx=8,pady=3)
         row=pane(edit,'white');label(row,'题干',size=12)
@@ -96,7 +128,7 @@ class Desk:
             x=tk.Text(frame,height=h,width=28,wrap='char',undo=True,relief='flat',highlightthickness=1,highlightbackground='#cedde0',highlightcolor='#008574',padx=10,pady=8,spacing2=3,font=('Times New Roman',13),yscrollcommand=sc.set)
             sc.config(command=x.yview)
             x.pack(fill='both',expand=True);x.bind('<<Modified>>',self.changed);return x
-        self.body=area(6);self.focus=self.body
+        self.body=area(5);self.focus=self.body
         label(pane(edit,'white'),'参考答案与解析',size=12)
         self.answer=area(4)
 
@@ -128,6 +160,7 @@ class Desk:
         if self.v['topic'].get() not in vals:self.v['topic'].set(vals[0])
     def fill(self,d):
         for k,v in self.v.items():v.set(d.get(k,'') or '')
+        if not self.v['title'].get() and (d.get('tags') or d.get('body')):self.v['title'].set(question_title(d))
         if self.v['stage'].get() not in cats:self.v['stage'].set('初中')
         self.topics()
         for k,a in [('body',self.body),('answer',self.answer)]:
@@ -141,7 +174,7 @@ class Desk:
         self.switch('净图' if self.figure else '原图');self.dirty=False
     def new(self,im=None):
         if not self.ok():return
-        self.current=None;self.im=im;self.only.set(False);self.fill({});self.refresh();self.dirty=im is not None
+        self.current=None;self.im=im;self.only.set(False);self.fill({'stage':self.stage_filter.get()});self.refresh();self.dirty=im is not None
         self.msg.config(text='请选择识题或扫描去手写' if im else '新题 · 可手动输入或导入单题照片')
     def pick(self):
         f=filedialog.askopenfilename(filetypes=[('照片','*.jpg *.png *.jpeg *.bmp *.webp'),('全部','*.*')])
@@ -414,7 +447,7 @@ class Desk:
             for r in items:
                 d=dict(r,group=group,source='AI 自编 · 原题 #'+str(ident))
                 self.db.execute('insert into bank(info,photo) values(?,?)',(json.dumps(d,ensure_ascii=False),b''))
-        self.current=ident;self.dirty=False;self.search.set('');self.only.set(True);self.refresh()
+        self.current=ident;self.dirty=False;self.stage_filter.current(0);self.search.set('');self.only.set(True);self.refresh()
         self.msg.config(text='已新增 '+str(len(items))+' 道相似题，可在「导出 Word」中导出整组。')
     def export_group(self):
         group=self.group or self.current
@@ -466,7 +499,7 @@ class Desk:
             if error:return messagebox.showerror('识别失败',error)
             cur=self.info()
             if cur!=old and not messagebox.askyesno('题问','识别期间内容有修改，仍使用识别结果？'):return
-            for k in ['exam','source','answer']:
+            for k in ['title','exam','source','answer']:
                 if cur[k]:d[k]=cur[k]
             if online:cur.update(scan=0,boxes=[])
             self.fill({**cur,**d});self.dirty=True
@@ -481,31 +514,38 @@ class Desk:
         d=self.info()
         if not d['body'] and not d.get('scan'):return messagebox.showinfo('题问','请先录入题干或应用扫描净图。')
         with self.db:self.current=self.put(d)
-        self.dirty=False;self.refresh();self.msg.config(text='已保存  #'+str(self.current)+'   '+d['stage']+' / '+d['topic'])
+        self.dirty=False
+        if self.stage_filter.current()>0 and self.stage_filter.get()!=d['stage']:self.stage_filter.current(0)
+        self.refresh()
+        if not any(n==self.current for n,_ in self.rows):self.search.set('')
+        self.msg.config(text='已保存  #'+str(self.current)+'   '+question_title(d)[:36])
     def put(self,d):
         buf=io.BytesIO()
         if self.im:self.im.save(buf,'PNG')
         cur=self.db.execute('insert or replace into bank values(?,?,?)',(self.current,json.dumps(d,ensure_ascii=False),buf.getvalue()))
         return cur.lastrowid
     def refresh(self):
-        self.list.delete(0,'end');self.rows=[]
+        self.list.delete(*self.list.get_children());self.rows=[]
         group=getattr(self,'group',None) or self.current
         for n,v in self.db.execute('select id,info from bank order by id desc'):
             d=json.loads(v)
             if self.only.get() and (d.get('group') or n)!=group:continue
-            if self.search.get().strip().lower() in v.lower():
+            if self.stage_filter.current()>0 and d['stage']!=self.stage_filter.get():continue
+            if self.search.get().strip().lower() in (v+' '+question_title(d)).lower():
                 item=(n,d)
                 if self.only.get() and n==group:self.rows.insert(0,item)
                 else:self.rows.append(item)
-        for n,d in self.rows:
-            label='变式' if d.get('group') else ('原题' if self.only.get() else d['stage'])
-            value=(d['body'] or d['tags'] or '扫描题').replace('\n',' ').replace('$','')
-            self.list.insert('end',('错 · ' if d.get('wrong') else '')+str(n)+'  '+label+'  '+value[:22])
+        for i,(n,d) in enumerate(self.rows):self.list.add_row(i,n,d,self.only.get())
         self.count.config(text='题库  '+str(len(self.rows)))
+    def selection_note(self,e):
+        sel=self.list.curselection()
+        if len(sel)==1 and sel[0]<len(self.rows) and not self.busy:
+            n,d=self.rows[sel[0]]
+            self.msg.config(text='  ·  '.join(filter(None,['#'+str(n),question_title(d),d.get('exam')]))[:52])
     def openrow(self,e):
         if not self.list.curselection() or not self.ok():return
         self.current,d=self.rows[self.list.curselection()[0]];b=self.db.execute('select photo from bank where id=?',(self.current,)).fetchone()[0]
-        self.im=Image.open(io.BytesIO(b)).copy() if b else None;self.fill(d);self.msg.config(text='编辑题目 #'+str(self.current))
+        self.im=Image.open(io.BytesIO(b)).copy() if b else None;self.fill(d);self.msg.config(text='编辑 #'+str(self.current)+'  '+question_title(d)[:36])
     def target(self):
         return self.home/'复习资料'/datetime.datetime.now().strftime('%Y%m%d-%H%M%S-%f')
     def single(self):

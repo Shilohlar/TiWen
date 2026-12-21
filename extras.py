@@ -118,13 +118,13 @@ class Link:
                             rows=[]
                             for n,s in db.execute('select id,info from bank order by id desc'):
                                 d=json.loads(s)
-                                rows.append(dict(id=n,pretty=pdftext(d['body']),**{k:d.get(k) for k in ('stage','topic','tags','body','exam','source','wrong')},pic=bool(d.get('scan') or d.get('draw'))))
+                                rows.append(dict(id=n,title=question_title(d),pretty=pdftext(d['body']),**{k:d.get(k) for k in ('stage','topic','tags','body','exam','source','wrong')},pic=bool(d.get('scan') or d.get('draw'))))
                             return self.send(json.dumps(rows).encode())
                         if self.path=='/upload':
                             im=Image.open(io.BytesIO(base64.b64decode(data['img'])),formats=['JPEG','PNG'])
                             if im.width*im.height>12000000:raise ValueError('请裁剪图片后重试')
                             buf=io.BytesIO();im.convert('RGB').save(buf,'JPEG',quality=95)
-                            d=dict(stage=data['stage'],topic=data['topic'],tags=str(data['tags'])[:100],exam=str(data['exam'])[:100],body='',draw=[],answer='',source='手机扫描',scan=2,wrong=bool(data['wrong']))
+                            d=dict(title=str(data.get('title','')).strip()[:100],stage=data['stage'],topic=data['topic'],tags=str(data['tags'])[:100],exam=str(data['exam'])[:100],body='',draw=[],answer='',source='手机扫描',scan=2,wrong=bool(data['wrong']))
                             if d['topic'] not in cats[d['stage']]:raise ValueError('分类错误')
                             with db:db.execute('insert into bank(info,photo) values(?,?)',(json.dumps(d,ensure_ascii=False),buf.getvalue()))
                             return self.send(b'true')
