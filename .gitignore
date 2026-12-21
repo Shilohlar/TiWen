@@ -1,0 +1,10 @@
+# Include only source and project documents by default.
+/*
+!/*.py
+!/*.ps1
+!/mobile.html
+!/README.md
+!/requirements.txt
+!/使用说明.txt
+!/.gitignore
+!/LICENSE
